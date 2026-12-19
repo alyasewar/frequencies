@@ -26,15 +26,17 @@ type RadioBrowserStation = {
 };
 
 const regionCountries: Record<string, string[]> = {
-  Gulf: ["AE", "QA", "BH", "KW", "OM", "SA"],
-  Europe: ["GB", "FR", "DE", "ES", "IT", "PT", "NL", "SE", "NO"],
-  Americas: ["US", "CA", "MX", "AR", "BR", "CL"],
-  Asia: ["JP", "KR", "IN", "SG", "TH", "ID"],
-  Africa: ["ZA", "NG", "KE", "GH", "MA", "EG"],
+  Gulf: ["AE", "SA", "QA", "KW", "BH", "OM"],
+  Europe: ["GB", "FR", "DE", "ES", "IT", "NL", "SE", "PL"],
+  Americas: ["US", "CA", "BR", "MX", "AR", "CO"],
+  Asia: ["JP", "KR", "IN", "SG", "TH", "ID", "PH", "TW"],
+  Africa: ["ZA", "NG", "KE", "MA", "EG", "GH", "TN"],
 };
 
+const PLAYABLE_CODEC = /^(MP3|AAC|AAC\+|OGG|OPUS)$/i;
+
 function isMusic(tags: string) {
-  return /music|pop|rock|jazz|soul|dance|electronic|classical|metal|hip hop|r&b|reggae|country|disco|house|techno|trance|lofi|ambient/i.test(tags);
+  return /music|pop|rock|jazz|soul|dance|electronic|classical|metal|hip hop|r&b|rnb|rap|reggae|country|disco|house|techno|trance|lofi|ambient|indie|folk|latin|arabic|khaliji|bollywood|chill|funk|blues|world|afrobeat|hits|oldies|80s|90s|soundtrack|acoustic|alternative|bossa|salsa/i.test(tags);
 }
 
 function streamFor(station: RadioBrowserStation) {
@@ -71,25 +73,45 @@ export async function GET(request: NextRequest) {
   const category = request.nextUrl.searchParams.get("category") === "everything" ? "everything" : "music";
   const region = request.nextUrl.searchParams.get("region") || "All";
   const countries = regionCountries[region] || [];
-  const countryParam = countries.length ? `&countrycode=${countries.slice(0, 6).join(",")}` : "";
-  const base = `/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=80&codec=MP3${countryParam}`;
 
-  // The Dubai search is intentional: Radio Browser contains UAE stations, but
-  // the broad AE list also includes international branded streams registered in AE.
-  const [general, dubai] = await Promise.all([
-    requestStations(base),
-    region === "All" || region === "Gulf"
-      ? requestStations("/json/stations/search?name=Dubai&hidebroken=true&order=votes&reverse=true&limit=30")
-      : Promise.resolve([]),
-  ]);
+  // Radio Browser's `countrycode` parameter matches a single ISO code at a time,
+  // so regional lookups fan out per country in parallel.
+  const queries: Array<Promise<RadioBrowserStation[]>> = countries.length
+    ? [
+        ...countries.map((code) =>
+          requestStations(`/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=45&countrycode=${code}`)
+        ),
+        ...(region === "Gulf"
+          ? [requestStations("/json/stations/search?name=Dubai&hidebroken=true&is_https=true&order=votes&reverse=true&limit=35")]
+          : []),
+      ]
+    : [
+        requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=260"),
+        requestStations("/json/stations/search?hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=180"),
+        requestStations("/json/stations/search?name=Dubai&hidebroken=true&is_https=true&order=votes&reverse=true&limit=35"),
+        requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=25&countrycode=AE"),
+        requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=20&countrycode=JP"),
+        requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=20&countrycode=ZA"),
+      ];
 
-  const stations = dedupe([...dubai, ...general])
+  const batches = await Promise.all(queries);
+  const raw = region === "All"
+    ? [...batches[2], ...batches[3], ...batches[0], ...batches[1], ...batches[4], ...batches[5]]
+    : batches.flat();
+
+  const stations = dedupe(raw)
     .filter((station) => {
       const stream = streamFor(station);
       const tags = `${station.tags || ""} ${station.language || ""}`;
-      return station.lastcheckok !== 0 && stream && station.hls !== 1 && (category === "music" ? isMusic(tags) : !isMusic(tags));
+      return (
+        station.lastcheckok !== 0 &&
+        stream.startsWith("https://") &&
+        station.hls !== 1 &&
+        PLAYABLE_CODEC.test(station.codec || "") &&
+        (category === "music" ? isMusic(tags) : !isMusic(tags))
+      );
     })
-    .slice(0, 60)
+    .slice(0, 200)
     .map((station, index) => {
       const tags = (station.tags || "").split(",").map((tag) => tag.trim()).filter(Boolean);
       const isUae = station.countrycode === "AE" || /dubai|abu dhabi|uae|emirates/i.test(`${station.name} ${station.country}`);
