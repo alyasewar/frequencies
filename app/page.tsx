@@ -133,6 +133,7 @@ export default function Home() {
   }, [muted, volume]);
   useEffect(() => {
     let cancelled = false;
+    const startLoading = window.setTimeout(() => { if (!cancelled) setLoading(true); }, 0);
     fetch(`/api/stations?category=${category}&region=${region}`)
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("directory unavailable")))
       .then((payload) => {
@@ -142,8 +143,8 @@ export default function Home() {
         else { setStations(FALLBACK_STATIONS); showToast("The directory is empty right now, so these are six saved stations."); }
       })
       .catch(() => { if (!cancelled) { setStations(FALLBACK_STATIONS); showToast("Can't reach the directory, so these are six saved stations."); } })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .finally(() => { window.clearTimeout(startLoading); if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; window.clearTimeout(startLoading); };
   }, [category, region, showToast]);
 
   const tuneTo = useCallback((station: Station) => {
