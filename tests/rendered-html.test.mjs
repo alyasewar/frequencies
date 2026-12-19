@@ -37,14 +37,15 @@ test("server-renders the world radio tuner", async () => {
 });
 
 test("keeps the radio controls and station catalogue in the page source", async () => {
-  const [page, layout] = await Promise.all([
+  const [page, globe, layout] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/globe.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   ]);
 
-  assert.match(page, /role="slider"/);
-  assert.match(page, /handlePointerMove/);
-  assert.match(page, /AUTO SCAN/);
+  assert.match(globe, /role="slider"/);
+  assert.match(globe, /handlePointerMove/);
+  assert.match(page, /Surprise me/);
   assert.match(page, /toggleFavorite/);
   assert.match(page, /STATIONS/);
   assert.match(layout, /Frequencies — World Radio/);
