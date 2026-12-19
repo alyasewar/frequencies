@@ -122,11 +122,12 @@ export function Globe({ spots, selectedId, playing, theme, onTune, onStep }: {
       c.globalAlpha = 1;
 
       const { spots: list, selectedId: chosen, playing: live } = data.current;
+      const dotR = (list.length > 90 ? 3.8 : 5) * unit;
       for (const s of list) {
         const p = project(s.lat, s.lon);
         if (p.z < 0 || s.id === chosen) continue;
-        c.lineWidth = 2 * unit;
-        c.beginPath(); c.arc(p.x, p.y, 5 * unit * (0.6 + p.z * 0.4), 0, 7);
+        c.lineWidth = (list.length > 90 ? 1.6 : 2) * unit;
+        c.beginPath(); c.arc(p.x, p.y, dotR * (0.6 + p.z * 0.4), 0, 7);
         c.fillStyle = getComputedStyle(canvas).getPropertyValue("--page") || "#fff"; c.fill(); c.stroke();
         c.fillStyle = ink;
       }

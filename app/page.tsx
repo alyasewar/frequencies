@@ -185,7 +185,24 @@ export default function Home() {
 
       <section className="stage" id="tuner" aria-label="Radio tuner">
         <div className="now">
-          <h1 key={tuned ? selected.id : "idle"} className={connecting ? "connecting" : ""} style={{ "--fit": tuned ? Math.min(1, 7.5 / Math.max(...selected.name.split(/\s+/).map((word) => word.length)), 26 / selected.name.length) : 1 } as React.CSSProperties}>{tuned ? selected.name : "Find a signal."}</h1>
+          <h1
+            key={tuned ? selected.id : "idle"}
+            className={connecting ? "connecting" : ""}
+            style={{
+              "--fit": tuned
+                ? Math.max(
+                    0.42,
+                    Math.min(
+                      1,
+                      9 / Math.max(1, ...selected.name.split(/\s+/).map((word) => word.length)),
+                      28 / Math.max(1, selected.name.length),
+                    ),
+                  )
+                : 1,
+            } as React.CSSProperties}
+          >
+            {tuned ? selected.name : "Find a signal."}
+          </h1>
           <p className="where">
             {connecting && "Connecting to "}
             {tuned ? whereOf(selected) : <>Tuned to <b>{selected.name}</b>, {whereOf(selected)}</>}
