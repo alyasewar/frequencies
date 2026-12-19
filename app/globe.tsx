@@ -188,9 +188,14 @@ export function Globe({ spots, selectedId, playing, theme, onTune, onStep }: {
   };
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     const v = view.current;
+    if (e.type === "pointercancel") {
+      v.toLon = v.lon; v.toLat = v.lat; v.spin = 0;
+      wake.current();
+      return;
+    }
     let lat = v.lat, lon = v.lon;
     if (d.moved < 6 && e.type === "pointerup") {
       // A tap: undo the projection to find which place was touched.

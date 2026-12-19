@@ -82,13 +82,13 @@ export async function GET(request: NextRequest) {
           requestStations(`/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=45&countrycode=${code}`)
         ),
         ...(region === "Gulf"
-          ? [requestStations("/json/stations/search?name=Dubai&hidebroken=true&order=votes&reverse=true&limit=35")]
+          ? [requestStations("/json/stations/search?name=Dubai&hidebroken=true&is_https=true&order=votes&reverse=true&limit=35")]
           : []),
       ]
     : [
         requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=260"),
         requestStations("/json/stations/search?hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=180"),
-        requestStations("/json/stations/search?name=Dubai&hidebroken=true&order=votes&reverse=true&limit=35"),
+        requestStations("/json/stations/search?name=Dubai&hidebroken=true&is_https=true&order=votes&reverse=true&limit=35"),
         requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=25&countrycode=AE"),
         requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=20&countrycode=JP"),
         requestStations("/json/stations/search?hidebroken=true&is_https=true&order=votes&reverse=true&limit=20&countrycode=ZA"),
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
       const tags = `${station.tags || ""} ${station.language || ""}`;
       return (
         station.lastcheckok !== 0 &&
-        stream &&
+        stream.startsWith("https://") &&
         station.hls !== 1 &&
         PLAYABLE_CODEC.test(station.codec || "") &&
         (category === "music" ? isMusic(tags) : !isMusic(tags))
