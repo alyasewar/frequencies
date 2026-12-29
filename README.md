@@ -8,6 +8,10 @@ Night mode swaps the colours round:
 
 ![The same radio in night mode, tuned to the United States](docs/night.jpg)
 
+Or switch from **Globe** to **Dial** and tune it like an old set:
+
+![A black FM dial with an amber needle, a tuning wheel and the frequency in large digits](docs/dial.jpg)
+
 ## How it works
 
 - Drag the globe, flick it, or tap a place. The left and right arrow keys step west and east. **Surprise me** picks one for you.
@@ -17,6 +21,12 @@ Night mode swaps the colours round:
 - Stations come from [Radio Browser](https://www.radio-browser.info), a free community directory, with UAE stations first. If one of its servers is down, the next is tried, and a small built-in list covers the rest.
 
 Most stations don't list their own coordinates, so those are placed around the middle of their country. A stream can go offline at any time; if one doesn't answer within nine seconds, the next is tried and the page says so.
+
+### The dial
+
+- Drag the wheel, scroll over it, or press the up and down arrow keys. You hear static between stations, and letting go settles on the nearest one. **Seek** jumps to the next.
+- Each bright mark is a real station at its real frequency. Many stations put it in their name ("Dubai Eye 103.8"), so the app reads it from there and leaves out any station that doesn't give one.
+- A recent count was 235 stations on FM and 33 on AM, from around the world, so two neighbours on the dial can be an ocean apart.
 
 The coastline is sampled from [Natural Earth](https://www.naturalearthdata.com) (public domain). The type is [Archivo](https://github.com/Omnibus-Type/Archivo).
 
