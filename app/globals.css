@@ -16,6 +16,9 @@ main ::selection { background: var(--text); color: var(--page); }
 .top { display: flex; align-items: center; gap: 28px; padding: 26px 48px 0; }
 .top .name { color: inherit; text-decoration: none; font-size: 24px; font-weight: 800; font-stretch: 125%; letter-spacing: -.03em; }
 .top p { margin: 0 0 0 auto; }
+.modes { display: flex; gap: 20px; }
+.modes button { opacity: .6; border-color: transparent !important; }
+.modes [aria-pressed="true"] { opacity: 1; border-color: currentColor !important; }
 .top button { min-height: 44px; padding: 0 4px; font-weight: 650; border-bottom: 2px solid; line-height: 30px; min-height: 34px; }
 
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) min(54vw, calc(100vh - 110px), 860px); align-items: center; gap: 24px; padding: 0 24px 40px 48px; min-height: calc(100vh - 70px); }
@@ -40,6 +43,35 @@ h1.connecting { animation: arrive 480ms cubic-bezier(.2, .9, .25, 1) both, searc
 .tuner p { max-width: 44ch; margin: -6px auto 0; text-align: center; font-size: 16px; }
 .globe { display: block; width: 100%; aspect-ratio: 1; cursor: grab; touch-action: pan-y; color: var(--text); font-family: "Archivo Variable", sans-serif; border-radius: 50%; }
 .globe:active { cursor: grabbing; }
+
+/* The dial: a radio in a dark car. */
+main.set { --page: #000; --text: #fff; --needle: #ffb000; }
+.set .grain { display: none; }
+.receiver { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1fr); min-height: calc(100vh - 70px); }
+.wheel { display: block; width: 100%; height: calc(100vh - 70px); min-height: 440px; cursor: grab; touch-action: none; color: var(--text); font-family: "Archivo Variable", sans-serif; outline-offset: -6px !important; }
+.wheel:active { cursor: grabbing; }
+.panel { display: flex; flex-direction: column; justify-content: center; padding: 0 48px 24px 0; position: relative; }
+.status { position: absolute; top: 18px; right: 48px; display: flex; align-items: center; gap: 26px; }
+.status time { font-size: 42px; line-height: 1; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.live { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 11px; border: 1px solid #555; border-radius: 8px; color: #9b9b9b; }
+.live i { width: 11px; height: 11px; border-radius: 50%; background: #444; }
+.live.on { color: #fff; } .live.on i { background: #ff1f1f; }
+.who { display: flex; align-items: baseline; gap: 14px; margin: 0 0 22px 5%; min-height: 1.2em; font-size: clamp(26px, 3.3vw, 50px); line-height: 1.15; color: #a6a6a6; }
+.who b { font-weight: 400; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who span { flex: none; font-size: 16px; color: #8d8d8d; }
+.digits { margin: 0; width: fit-content; min-width: min(100%, 4.1em); padding: .1em .42em .13em; border-radius: 1em; background: #1f1f1f; font-size: clamp(76px, 12.6vw, 196px); line-height: 1; font-weight: 400; letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.digits i { font-style: normal; color: #575757; }
+.bands { display: flex; gap: 22px; margin: 16px 0 0 5%; }
+.bands button { min-height: 52px; font-size: clamp(30px, 3.6vw, 52px); line-height: 1; letter-spacing: -.03em; color: #767676; }
+.bands [aria-pressed="true"] { color: var(--needle); }
+.set .controls { margin: 28px 0 0 5%; }
+.set .controls .play { width: 72px; height: 72px; } .set .play svg { width: 32px; }
+.set .controls > button:not(.play) { font-weight: 500; text-decoration-thickness: 1px; }
+.level { display: flex; align-items: center; gap: 14px; flex: 1 1 200px; max-width: 280px; }
+.level input { flex: 1; min-width: 0; height: 44px; appearance: none; background: linear-gradient(var(--text), var(--text)) 0 50% / var(--fill) 4px no-repeat, linear-gradient(#666, #666) 0 50% / 100% 2px no-repeat; cursor: pointer; }
+.level input::-webkit-slider-thumb { appearance: none; width: 10px; height: 26px; border-radius: 3px; background: var(--text); }
+.level input::-moz-range-thumb { border: 0; width: 10px; height: 26px; border-radius: 3px; background: var(--text); }
+.set footer { background: #000; }
 
 .guide { padding: 72px 48px 60px; background: var(--ink); color: #f7f0e6; }
 .night .guide { background: #050506; }
@@ -77,6 +109,10 @@ footer a { color: #f7f0e6; }
   .stage { grid-template-columns: minmax(0, 1fr); padding: 26px 20px 40px; min-height: 0; gap: 18px; }
   .tuner { order: -1; margin: -16px -10px 0; }
   .play { width: 76px; height: 76px; }
+  .receiver { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .wheel { height: 46vh; min-height: 300px; }
+  .panel { padding: 0 20px 36px; } .status { position: static; justify-content: space-between; margin-bottom: 18px; } .status time { font-size: 30px; }
+  .who, .bands, .set .controls { margin-left: 0; } .digits { font-size: min(25vw, 170px); }
   .guide { padding: 48px 20px 40px; }
   .guide-head { display: block; }
   .guide-head input { width: 100%; margin-top: 18px; }
@@ -85,5 +121,5 @@ footer a { color: #f7f0e6; }
   .row .genre { display: none; }
   footer { padding: 22px 20px 32px; }
 }
-@media (max-width: 480px) { .top p { display: none; } .top button { margin-left: auto; } }
+@media (max-width: 480px) { .top p { display: none; } .light { margin-left: auto; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } main, h1, h1.connecting, .row, .play { animation: none; transition: none; } }
