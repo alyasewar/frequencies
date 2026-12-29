@@ -20,6 +20,12 @@ Most stations don't list their own coordinates, so those are placed around the m
 
 The coastline is sampled from [Natural Earth](https://www.naturalearthdata.com) (public domain). The type is [Archivo](https://github.com/Omnibus-Type/Archivo).
 
+## The maths behind the globe
+
+- **The globe** is an orthographic projection, the Earth as seen from far away, drawn with a dot for each sampled point of land. A tap runs the projection backwards to find the place under your finger.
+- **Day and night** come from the angle between each dot and the point where the sun is overhead.
+- **Stations without coordinates** are spread round the middle of their country in a sunflower pattern ([Vogel 1979](https://doi.org/10.1016/0025-5564(79)90080-4)): each one turns 137.5° from the last and moves out by a square root, so none cover each other.
+
 ## Run it
 
 Needs Node 22.13 or newer.
