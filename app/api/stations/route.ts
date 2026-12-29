@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { dialOf } from "../../bands";
 
 const MIRRORS = [
   "https://de1.api.radio-browser.info",
@@ -69,7 +70,24 @@ function dedupe(stations: RadioBrowserStation[]) {
   });
 }
 
+const playable = (station: RadioBrowserStation) => station.lastcheckok !== 0 && streamFor(station).startsWith("https://") && station.hls !== 1 && PLAYABLE_CODEC.test(station.codec || "");
+
+/** Stations that say their real frequency in their name, for the FM and AM dial. */
+async function dialStations() {
+  const search = "/json/stations/search?hidebroken=true&is_https=true&order=clickcount&reverse=true";
+  const batches = await Promise.all([requestStations(`${search}&countrycode=AE&limit=200`), requestStations(`${search}&name=FM&limit=900`), requestStations(`${search}&name=AM&limit=400`), requestStations(`${search}&limit=600`)]);
+  const taken = new Map<number, number>();
+  const stations = dedupe(batches.flat()).filter(playable).flatMap((station) => {
+    const at = dialOf(station.name || ""); if (!at) return [];
+    // Three at one spot is enough: the popular ones come first.
+    const here = taken.get(at.freq) ?? 0; if (here >= 3) return []; taken.set(at.freq, here + 1);
+    return [{ id: station.stationuuid || station.name, name: station.name, country: station.country, code: station.countrycode || "WW", genre: (station.tags || "").split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 3).join(" · ") || "Radio", streamUrl: streamFor(station), codec: (station.codec || "unknown").toUpperCase(), bitrate: Number(station.bitrate || 0), lat: station.geo_lat ?? null, lon: station.geo_long ?? null, ...at }];
+  });
+  return NextResponse.json({ source: "Radio Browser", stations }, { headers: stations.length ? { "Cache-Control": "public, max-age=1800" } : {} });
+}
+
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.has("dial")) return dialStations();
   const category = request.nextUrl.searchParams.get("category") === "everything" ? "everything" : "music";
   const region = request.nextUrl.searchParams.get("region") || "All";
   const countries = regionCountries[region] || [];

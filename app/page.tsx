@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BANDS, dialOf, digits, shortName, type Band } from "./bands";
+import { Dial } from "./dial";
 import { Globe } from "./globe";
 import { placeOf } from "./places";
+import { hiss } from "./static";
 
 type Region = "Gulf" | "Europe" | "Americas" | "Asia" | "Africa";
 type Category = "music" | "everything";
@@ -49,7 +52,9 @@ function slug(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g,
 function regionFor(code: string): Station["region"] { return (Object.keys(REGION_CODES) as Region[]).find((key) => REGION_CODES[key].includes(code)) ?? "Worldwide"; }
 function normalizeStation(value: { id?: string; name?: string; code?: string; country?: string; region?: string; genre?: string; streamUrl?: string; codec?: string; bitrate?: number; lat?: number | null; lon?: number | null; listeners?: number | string }, index: number): Station {
   // Directory names often carry the bitrate or format; that has its own column.
-  const name = String(value.name || "Unnamed station").replace(/\s*[([][^)\]]*\b(\d+\s*k|kbps|mp3|aac|hd)\b[^)\]]*[)\]]/gi, "").replace(/\s+\d+\s*k(bps)?\b.*$/i, "").trim() || "Unnamed station";
+  const full = String(value.name || "").replace(/\s*[([][^)\]]*\b(\d+\s*k|kbps|mp3|aac|hd)\b[^)\]]*[)\]]/gi, "").replace(/\s+\d+\s*k(bps)?\b.*$/i, "").trim();
+  // Some names list every alias. Past a line's length, the first one is enough.
+  const name = (full.length > 44 && full.split(/\s[-–|]\s|\s*[(:]/)[0].trim()) || full || "Unnamed station";
   const code = String(value.code || "WW");
   return { id: String(value.id || `${slug(name)}-${index}`), name, city: "", country: countryName(code, value.country), code, region: value.region && value.region !== "Worldwide" ? value.region as Station["region"] : regionFor(code), genre: String(value.genre || "Radio"), color: colorOf(code), timezone: ZONES[code] ?? "", listeners: value.listeners ? String(value.listeners) : "LIVE", streamUrl: String(value.streamUrl || ""), codec: String(value.codec || "UNKNOWN").toUpperCase(), bitrate: Number(value.bitrate || 0), lat: typeof value.lat === "number" ? value.lat : null, lon: typeof value.lon === "number" ? value.lon : null };
 }
@@ -73,8 +78,15 @@ export default function Home() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ticketRef = useRef(0);
   const [connecting, setConnecting] = useState(false);
+  const [mode, setMode] = useState<"globe" | "dial">("globe");
+  const [band, setBand] = useState<Band>("FM");
+  const [onAir, setOnAir] = useState<DialStation[]>(() => toDial(FALLBACK_STATIONS));
+  const [dialId, setDialId] = useState("dubai-eye");
+  const [between, setBetween] = useState<{ freq: number; id: string | null } | null>(null);
 
-  const selected = stations.find((station) => station.id === selectedId) ?? stations[0] ?? FALLBACK_STATIONS[0];
+  const inBand = useMemo(() => onAir.filter((station) => station.band === band).sort((a, b) => a.freq - b.freq || (a.id < b.id ? -1 : 1)), [onAir, band]);
+  const dialled = inBand.find((station) => station.id === dialId) ?? inBand[0];
+  const selected = (mode === "dial" ? dialled : stations.find((station) => station.id === selectedId)) ?? stations[0] ?? FALLBACK_STATIONS[0];
   const filteredStations = useMemo(() => stations.filter((station) => {
     const matchesRegion = region === "All" || station.region === region;
     const haystack = `${station.name} ${station.city} ${station.country} ${station.genre}`.toLowerCase();
@@ -94,7 +106,7 @@ export default function Home() {
     setPlaying(false);
   }, []);
 
-  const playStation = useCallback(async (station: Station) => {
+  const playStation = useCallback(async (station: Station, others?: Station[]) => {
     if (!station.streamUrl) { showToast("This station has no stream to play"); return; }
     if (!audioRef.current) {
       const nextAudio = new Audio();
@@ -105,13 +117,13 @@ export default function Home() {
     const ticket = ++ticketRef.current; // a newer choice cancels this one
     audio.volume = muted ? 0 : volume / 100;
     setConnecting(true);
-    const candidates = [station, ...stations.filter((candidate) => candidate.id !== station.id && candidate.streamUrl)].slice(0, 4);
+    const candidates = others ? [station, ...others] : [station, ...stations.filter((candidate) => candidate.id !== station.id && candidate.streamUrl)].slice(0, 4);
     for (const candidate of candidates) {
       audio.src = candidate.streamUrl;
       try {
         await Promise.race([audio.play(), new Promise((_, reject) => window.setTimeout(() => reject(new Error("slow")), 9000))]);
         if (ticket !== ticketRef.current) return;
-        setSelectedId(candidate.id);
+        (others ? setDialId : setSelectedId)(candidate.id);
         setPlaying(true);
         setConnecting(false);
         if (candidate.id !== station.id) showToast(`${station.name} isn't answering. Playing ${candidate.name} instead.`);
@@ -123,10 +135,19 @@ export default function Home() {
     }
     setPlaying(false);
     setConnecting(false);
-    showToast("No station answered. Try another one.");
+    showToast(others ? "Only static here. Press Seek for the next station." : "No station answered. Try another one.");
   }, [muted, showToast, stations, volume]);
 
-  useEffect(() => () => { audioRef.current?.pause(); }, []);
+  useEffect(() => () => { audioRef.current?.pause(); hiss(0); }, []);
+  useEffect(() => {
+    if (mode !== "dial") return;
+    let cancelled = false;
+    fetch("/api/stations?dial=1").then((response) => response.ok ? response.json() : Promise.reject(new Error("directory unavailable"))).then((payload) => {
+      const next = Array.isArray(payload.stations) ? toDial(payload.stations.map(normalizeStation)) : [];
+      if (!cancelled && next.length) { setOnAir(next); setDialId((id) => next.some((station) => station.id === id) ? id : (next.find((station) => /dubai eye/i.test(station.name)) ?? next[0]).id); }
+    }).catch(() => { if (!cancelled) showToast("Can't reach the directory, so only saved stations are on the dial."); });
+    return () => { cancelled = true; };
+  }, [mode, showToast]);
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.volume = muted ? 0 : volume / 100;
@@ -168,7 +189,16 @@ export default function Home() {
   }, [spots, selectedId, tuneToId]);
   const scan = () => { const others = filteredStations.filter((station) => station.id !== selectedId); tuneTo(others[Math.floor(Math.random() * others.length)] ?? selected); };
 
-  const togglePlay = () => playing || connecting ? stopAudio() : void playStation(selected);
+  const tuneDial = useCallback((id: string) => { const station = onAir.find((item) => item.id === id); if (!station) return; setDialId(id); void playStation(station, []); }, [onAir, playStation]);
+  /** Goes up or down the band until something answers, the way a car radio does. */
+  const seek = useCallback((direction: 1 | -1) => {
+    if (!inBand.length) return;
+    const at = Math.max(0, inBand.findIndex((station) => station.id === dialled?.id)), row = Array.from({ length: Math.min(6, inBand.length) }, (_, i) => inBand[(((at + direction * (i + 1)) % inBand.length) + inBand.length) % inBand.length]);
+    setDialId(row[0].id); void playStation(row[0], row.slice(1));
+  }, [inBand, dialled, playStation]);
+  const turning = useCallback((freq: number | null, id: string | null) => { setBetween(freq === null ? null : { freq, id }); const quiet = freq === null || muted; if (audioRef.current) audioRef.current.volume = muted ? 0 : (volume / 100) * (freq === null ? 1 : 0.15); hiss(quiet ? 0 : (volume / 100) * (id ? 0.02 : 0.09)); }, [muted, volume]);
+  const switchMode = (next: "globe" | "dial") => { if (next === mode) return; stopAudio(); setMode(next); };
+  const togglePlay = () => playing || connecting ? stopAudio() : void playStation(selected, mode === "dial" ? [] : undefined);
   const switchCategory = (next: Category) => { stopAudio(); setCategory(next); };
   const switchRegion = (next: "All" | Region) => { stopAudio(); setRegion(next); };
   const toggleFavorite = (stationId = selected.id) => setFavorites((value) => value.includes(stationId) ? value.filter((id) => id !== stationId) : [...value, stationId]);
@@ -176,15 +206,34 @@ export default function Home() {
   const time = useLocalTime(selected.timezone);
 
   return (
-    <main className={nightMode ? "night" : ""} style={{ "--signal": selected.color } as React.CSSProperties}>
+    <main className={mode === "dial" ? "set" : nightMode ? "night" : ""} style={{ "--signal": selected.color } as React.CSSProperties}>
       <div className="grain" aria-hidden="true" />
       <header className="top">
         <a className="name" href="#tuner">Frequencies</a>
-        <p>{loading ? "Looking up stations" : `${stations.length} stations, live`}</p>
-        <button onClick={() => setNightMode(!nightMode)} aria-pressed={nightMode}>{nightMode ? "Day" : "Night"}</button>
+        <div className="modes" role="group" aria-label="How to tune">
+          <button aria-pressed={mode === "globe"} onClick={() => switchMode("globe")}>Globe</button>
+          <button aria-pressed={mode === "dial"} onClick={() => switchMode("dial")}>Dial</button>
+        </div>
+        <p>{loading ? "Looking up stations" : mode === "dial" ? `${inBand.length} stations on ${band}` : `${stations.length} stations, live`}</p>
+        {mode === "globe" && <button className="light" onClick={() => setNightMode(!nightMode)} aria-pressed={nightMode}>{nightMode ? "Day" : "Night"}</button>}
       </header>
 
-      <section className="stage" id="tuner" aria-label="Radio tuner">
+      {mode === "dial" ? (
+        <section className="receiver" id="tuner" aria-label="Radio dial">
+          <Dial band={band} marks={inBand} selectedId={dialled?.id ?? ""} live={playing && !between} onHover={turning} onTune={tuneDial} onSeek={seek} />
+          <div className="panel">
+            <div className="status"><span className={playing ? "live on" : "live"}>LIVE<i /></span>{time && <time title={`The time in ${selected.country}`}>{time}</time>}</div>
+            <Readout band={band} station={between ? inBand.find((station) => station.id === between.id) : dialled} freq={between?.freq ?? dialled?.freq ?? BANDS[band].from} connecting={connecting} />
+            <div className="bands" role="group" aria-label="Band">{(["FM", "AM"] as const).map((item) => <button key={item} aria-pressed={band === item} onClick={() => { if (item !== band) { stopAudio(); setBand(item); } }}>{item}</button>)}</div>
+            <div className="controls">
+              <button className="play" onClick={togglePlay} aria-label={tuned ? "Stop radio" : "Play radio"}><svg viewBox="0 0 24 24" aria-hidden="true">{tuned ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.500z" /> : <path d="M8 4.500v15l12-7.500z" />}</svg></button>
+              <button onClick={() => seek(-1)}>Seek down</button>
+              <button onClick={() => seek(1)}>Seek up</button>
+              <label className="level">Volume<input type="range" min="0" max="100" value={muted ? 0 : volume} style={{ "--fill": `${muted ? 0 : volume}%` } as React.CSSProperties} onChange={(event) => { setMuted(false); setVolume(Number(event.target.value)); }} /></label>
+            </div>
+          </div>
+        </section>
+      ) : <section className="stage" id="tuner" aria-label="Radio tuner">
         <div className="now">
           <h1
             key={tuned ? selected.id : "idle"}
@@ -226,9 +275,9 @@ export default function Home() {
           <Globe spots={spots} selectedId={selectedId} playing={playing} theme={`${selected.color}${nightMode}`} onTune={tuneToId} onStep={selectByOffset} />
           <p>Drag to tune. The ring is the hour of the day, and the needle is where you are.</p>
         </div>
-      </section>
+      </section>}
 
-      <section className="guide" id="stations">
+      {mode === "globe" && <section className="guide" id="stations">
         <div className="guide-head">
           <h2>Station guide</h2>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a place or a sound" aria-label="Find a place or a sound" />
@@ -256,11 +305,25 @@ export default function Home() {
           ))}
         </ul>
         {filteredStations.length === 0 && <p className="empty">Nothing matches. Try a country, a city or a kind of music.</p>}
-      </section>
+      </section>}
 
       <footer>Stations come from <a href="https://www.radio-browser.info">Radio Browser</a>, a free public directory. Sound goes straight from each station to you.</footer>
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
+  );
+}
+
+type DialStation = Station & { band: Band; freq: number };
+const toDial = (list: Station[]): DialStation[] => list.flatMap((station) => { const at = dialOf(station.name); return at ? [{ ...station, ...at }] : []; });
+
+/** The big number, with the station above it. Between stations there is only a number. */
+function Readout({ band, station, freq, connecting }: { band: Band; station?: DialStation; freq: number; connecting: boolean }) {
+  const [faint, bright] = digits(band, freq);
+  return (
+    <div className="readout">
+      <p className="who"><b>{station ? shortName(station.name) : "Static"}</b><span>{station ? (connecting ? "Tuning in" : station.country) : ""}</span></p>
+      <p className="digits" aria-label={`${bright} ${BANDS[band].unit}`}><i>{faint}</i>{bright}</p>
+    </div>
   );
 }
 
